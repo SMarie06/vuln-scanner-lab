@@ -1,0 +1,13 @@
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: juice-shop
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - scanner-net
+    restart: unless-stopped
+
+networks:
+  scanner-net:
+    driver: bridge

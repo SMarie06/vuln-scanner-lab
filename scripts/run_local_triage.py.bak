@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+import json
+import sys
+import urllib.request
+import urllib.error
+from pathlib import Path
+
+if len(sys.argv) < 3:
+    print("Usage: python3 run_local_triage.py <run_dir> <model>")
+    sys.exit(1)
+
+run_dir = Path(sys.argv[1]).expanduser().resolve()
+model = sys.argv[2]
+prompt_file = run_dir / "grok_prompt.txt"
+out_file = run_dir / "local_triage_report.md"
+
+if not prompt_file.exists():
+    print(f"Error: {prompt_file} not found. Run make_prompt.py first.")
+    sys.exit(1)
+
+prompt_text = prompt_file.read_text(encoding="utf-8")
+
+payload = json.dumps({
+    "model": model,
+    "messages": [{"role": "user", "content": prompt_text}],
+    "stream": False,
+    "think": False,
+    "options": {"num_ctx": 2048, "temperature": 0.2},
+}).encode("utf-8")
+
+req = urllib.request.Request(
+    "http://localhost:11434/api/chat",
+    data=payload,
+    headers={"Content-Type": "application/json"},
+    method="POST",
+)
+
+try:
+    with urllib.request.urlopen(req, timeout=600) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+except urllib.error.URLError as e:
+    print(f"Request error: {e}")
+    sys.exit(1)
+
+reply = data.get("message", {}).get("content", "").strip()
+if not reply:
+    print("Error: Empty response from Ollama:", json.dumps(data)[:500])
+    sys.exit(1)
+
+out_file.write_text(reply + "\n", encoding="utf-8")
+print(f"Success: Wrote local triage report ({model}) to {out_file}")
